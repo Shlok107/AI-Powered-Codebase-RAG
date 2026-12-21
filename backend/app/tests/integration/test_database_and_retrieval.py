@@ -173,3 +173,68 @@ async def test_vector_and_hybrid_retrieval_use_pgvector_and_actual_chunk_rows(db
     assert vector_results[0].vector_score == pytest.approx(1.0)
     assert {item.chunk_id for item in hybrid_results} == {vector_chunk.id, both_chunk.id}
     assert next(item for item in hybrid_results if item.chunk_id == both_chunk.id).file_path == "src/keyword.py"
+
+
+@pytest.mark.asyncio
+async def test_tied_scores_are_ordered_by_content_hash_not_insertion_order(db_session, repository_factory) -> None:
+    repo = repository_factory(status=RepositoryStatus.INDEXED)
+    source_file = make_file(repo.id, "src/tied.py")
+    db_session.add_all([repo, source_file])
+    await db_session.flush()
+    embedding = [1.0] + [0.0] * 383
+    chunks = [make_chunk(repo.id, source_file.id, f"alpha handler {n}", embedding) for n in ("one", "two", "three")]
+    # Insert in descending hash order so insertion order disagrees with the tie-breaker.
+    chunks.sort(key=lambda chunk: chunk.content_hash, reverse=True)
+    for chunk in chunks:
+        db_session.add(chunk)
+        await db_session.flush()
+    await db_session.commit()
+
+    service = RetrievalService(embedding_provider=object())
+    expected = [chunk.id for chunk in sorted(chunks, key=lambda chunk: chunk.content_hash)]
+    vector_hits = await service._vector_search(db_session, repo.id, embedding, limit=5)
+    keyword_hits = await service._keyword_search(db_session, repo.id, "alpha", limit=5)
+
+    assert [hit.chunk_id for hit in vector_hits] == expected
+    assert [hit.chunk_id for hit in keyword_hits] == expected
+
+
+@pytest.mark.asyncio
+async def test_evaluation_scores_every_question_in_every_mode(db_session, repository_factory, tmp_path, monkeypatch) -> None:
+    import contextlib
+    import json
+
+    import app.db.session as session_module
+    from app.evaluation import runner
+
+    repo = repository_factory(status=RepositoryStatus.INDEXED)
+    source_file = make_file(repo.id, "src/session.py")
+    db_session.add_all([repo, source_file])
+    await db_session.flush()
+    db_session.add(make_chunk(repo.id, source_file.id, "def safeguard_session(): return session.rollback()", [1.0] + [0.0] * 383))
+    await db_session.commit()
+
+    class FixedProvider:
+        async def embed_text(self, _query: str) -> list[float]:
+            return [1.0] + [0.0] * 383
+
+    @contextlib.asynccontextmanager
+    async def reuse_test_session():
+        yield db_session
+
+    monkeypatch.setattr(session_module, "async_session_maker", reuse_test_session)
+    monkeypatch.setattr(runner, "create_embedding_provider", FixedProvider)
+    reference = [{"file": "src/session.py", "start_line": 1, "end_line": 2}]
+    dataset = tmp_path / "dataset.json"
+    dataset.write_text(json.dumps({"version": "test", "questions": [
+        {"id": f"q{n}", "category": "lookup", "question": "safeguard session",
+         "expected_answer": "safeguard_session rolls back the session.", "relevant_chunks": reference}
+        for n in range(3)
+    ]}))
+
+    report = await runner.run_evaluation(dataset, repo.id, top_k=5)
+
+    for question in report["questions"]:
+        assert set(question["retrieval"]) == {"vector", "keyword", "hybrid_rrf"}
+        assert all(result["metrics"]["hit_rate@1"] == 1.0 for result in question["retrieval"].values())
+    assert set(report["aggregate_metrics"]) == {"vector", "keyword", "hybrid_rrf"}
