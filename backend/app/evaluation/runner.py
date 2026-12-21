@@ -73,7 +73,8 @@ async def run_evaluation(dataset_path: str | Path, repository_id: uuid.UUID, top
                 "insufficient_context": bool(question.get("insufficient_context", False)),
                 "relevant_chunks": question["relevant_chunks"], "retrieval": {},
             }
-            for mode, chunks in modes.items():
+            # Must not reuse `mode`: that is the requested mode for every question.
+            for mode_name, chunks in modes.items():
                 await service.enrich_with_file_paths(session, chunks)
                 relevant_keys = {_reference_key(ref) for ref in question["relevant_chunks"]}
                 ranked_reference_keys = []
@@ -89,7 +90,7 @@ async def run_evaluation(dataset_path: str | Path, repository_id: uuid.UUID, top
                 else:
                     metrics = {f"{name}@{cutoff}": 0.0 for cutoff in set((1, 3, 5, top_k)) for name in ("precision", "recall", "hit_rate", "ndcg")}
                     metrics["mrr"] = 0.0
-                question_result["retrieval"][mode] = {
+                question_result["retrieval"][mode_name] = {
                     "metrics": metrics,
                     "chunks": [{"chunk_id": str(c.chunk_id), "file": c.file_path,
                                 "start_line": c.start_line, "end_line": c.end_line,
@@ -97,8 +98,8 @@ async def run_evaluation(dataset_path: str | Path, repository_id: uuid.UUID, top
                                for c in chunks],
                 }
                 if question["relevant_chunks"] and not question.get("insufficient_context"):
-                    aggregate[mode].append(metrics)
-                    category_aggregate[question["category"]][mode].append(metrics)
+                    aggregate[mode_name].append(metrics)
+                    category_aggregate[question["category"]][mode_name].append(metrics)
             results.append(question_result)
 
     aggregate_metrics = {

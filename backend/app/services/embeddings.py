@@ -55,8 +55,9 @@ class EmbeddingProvider(ABC):
             for i in range(0, len(texts), batch_size)
         ]
 
-        for task in asyncio.as_completed(tasks):
-            chunk_results = await task
+        # gather keeps input order; as_completed returned batches in finishing order,
+        # which attached embeddings to the wrong chunks whenever a later batch finished first.
+        for chunk_results in await asyncio.gather(*tasks):
             results.extend(chunk_results)
 
         return results

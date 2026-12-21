@@ -1,0 +1,567 @@
+{
+  "version": "2.0.0",
+  "repository": "Codebase-RAG source tree",
+  "ground_truth_basis": "Expected answers and file references were checked against the named source files in this repository. References identify relevant files and line intervals, not immutable database chunk UUIDs. Version 2 keeps the 9 version 1 questions and adds 31 questions whose references were taken from function and class boundaries on the main branch.",
+  "questions": [
+    {
+      "id": "function-retrieval-entry",
+      "category": "function_lookup",
+      "question": "Which method is the entry point for retrieving repository chunks?",
+      "expected_answer": "RetrievalService.retrieve is the entry point. It embeds the query, runs vector and full-text searches when an embedding is available, and combines the result lists with reciprocal-rank fusion.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/retrieval.py",
+          "start_line": 40,
+          "end_line": 75
+        }
+      ]
+    },
+    {
+      "id": "explain-rrf",
+      "category": "code_explanation",
+      "question": "How does reciprocal-rank fusion combine search results?",
+      "expected_answer": "It assigns each chunk a reciprocal rank contribution of 1/(k+rank) for each result list containing the chunk, sums the contributions, sorts descending, and returns the requested top K. The default RRF constant is 60.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/retrieval.py",
+          "start_line": 192,
+          "end_line": 239
+        }
+      ]
+    },
+    {
+      "id": "cross-file-chat-flow",
+      "category": "cross_file_dependency",
+      "question": "How does the chat API pass a question to retrieval and produce a response?",
+      "expected_answer": "The chat route constructs ChatService and calls ask with the session, repository ID, question, and bounded history. ChatService checks repository existence and indexed status, invokes RetrievalService.retrieve, enriches file paths, builds context and citations, then calls the configured LLM or its extractive fallback.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/api/routes/chat.py",
+          "start_line": 34,
+          "end_line": 100
+        },
+        {
+          "file": "backend/app/services/chat.py",
+          "start_line": 132,
+          "end_line": 247
+        },
+        {
+          "file": "backend/app/services/retrieval.py",
+          "start_line": 40,
+          "end_line": 75
+        }
+      ]
+    },
+    {
+      "id": "architecture-retrieval",
+      "category": "architecture_design",
+      "question": "What retrieval architecture does this application use?",
+      "expected_answer": "The retrieval service combines PostgreSQL pgvector cosine similarity with PostgreSQL English full-text search, then combines the ranked results using reciprocal-rank fusion.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/retrieval.py",
+          "start_line": 33,
+          "end_line": 75
+        },
+        {
+          "file": "backend/app/services/retrieval.py",
+          "start_line": 77,
+          "end_line": 239
+        }
+      ]
+    },
+    {
+      "id": "configuration-chunking",
+      "category": "configuration",
+      "question": "Where are the default chunk size and overlap configured, and what are their values?",
+      "expected_answer": "Settings in backend/app/core/config.py define chunk_size as 1200 and chunk_overlap as 150.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/core/config.py",
+          "start_line": 75,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "security-archive",
+      "category": "security",
+      "question": "What archive path and decompression safeguards does safe_archive implement?",
+      "expected_answer": "Safe archive extraction normalizes and rejects unsafe paths and applies limits for archive entries, expanded bytes, individual files, path length, and compression ratio. The exact checks are implemented in the safe archive service.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/safe_archive.py",
+          "start_line": 1,
+          "end_line": 351
+        }
+      ]
+    },
+    {
+      "id": "dataflow-upload-index",
+      "category": "data_flow",
+      "question": "How does an uploaded repository move from the API into indexing?",
+      "expected_answer": "The repository upload route accepts the ZIP, validates and extracts it into repository storage, persists repository/file metadata, creates an indexing job, and schedules the indexing worker. The worker reads stored files, chunks them, creates embeddings, persists chunks, and updates statuses.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/api/routes/repositories.py",
+          "start_line": 60,
+          "end_line": 180
+        },
+        {
+          "file": "backend/app/services/repository_ingestion.py",
+          "start_line": 1,
+          "end_line": 69
+        },
+        {
+          "file": "backend/app/workers/indexing_worker.py",
+          "start_line": 1,
+          "end_line": 230
+        }
+      ]
+    },
+    {
+      "id": "multi-file-citations",
+      "category": "multiple_source_files",
+      "question": "How does the answer path retain source file and line attribution across retrieval and chat?",
+      "expected_answer": "RetrievedChunk carries line bounds and text. RetrievalService enriches results with paths by joining chunk file IDs to repository_files. ChatService formats each source with its path, line range, and excerpt and creates citation objects from those same values.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/retrieval.py",
+          "start_line": 17,
+          "end_line": 30
+        },
+        {
+          "file": "backend/app/services/retrieval.py",
+          "start_line": 241,
+          "end_line": 268
+        },
+        {
+          "file": "backend/app/services/chat.py",
+          "start_line": 68,
+          "end_line": 117
+        }
+      ]
+    },
+    {
+      "id": "insufficient-unimplemented",
+      "category": "insufficient_context",
+      "question": "Which class implements the Kubernetes dependency graph visualization layout algorithm?",
+      "expected_answer": "The indexed source references in this dataset do not establish that such a class or algorithm exists. The answer should state that the provided repository evidence is insufficient rather than inventing a symbol.",
+      "relevant_chunks": [],
+      "insufficient_context": true
+    },
+    {
+      "id": "security-weak-crypto",
+      "category": "security",
+      "question": "Which hashing and cipher algorithms are flagged as weak cryptography?",
+      "expected_answer": "WeakCryptoRule flags MD5, SHA-1, DES, 3DES, RC4 and ECB mode.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules_dangerous.py",
+          "start_line": 374,
+          "end_line": 434
+        }
+      ]
+    },
+    {
+      "id": "security-finding-dedup",
+      "category": "security",
+      "question": "How are duplicate security findings detected?",
+      "expected_answer": "SecurityScanner._compute_finding_hash hashes rule id, file path, start line and evidence with SHA-256.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/workers/security_worker.py",
+          "start_line": 187,
+          "end_line": 190
+        }
+      ]
+    },
+    {
+      "id": "security-eval-exec",
+      "category": "security",
+      "question": "Where does the scanner detect dangerous eval or exec calls in Python code?",
+      "expected_answer": "PythonEvalExecRule checks Python files for eval/exec usage.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules_dangerous.py",
+          "start_line": 8,
+          "end_line": 74
+        }
+      ]
+    },
+    {
+      "id": "security-pickle",
+      "category": "security",
+      "question": "How is unsafe pickle deserialization detected?",
+      "expected_answer": "PythonPickleRule detects unsafe pickle usage in Python.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules_dangerous.py",
+          "start_line": 77,
+          "end_line": 129
+        }
+      ]
+    },
+    {
+      "id": "security-shell-true",
+      "category": "security",
+      "question": "Which rule catches subprocess calls that use shell=True?",
+      "expected_answer": "PythonSubprocessShellRule detects subprocess with shell=True.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules_dangerous.py",
+          "start_line": 132,
+          "end_line": 185
+        }
+      ]
+    },
+    {
+      "id": "security-sql-injection",
+      "category": "security",
+      "question": "How does the scanner find possible SQL injection?",
+      "expected_answer": "SQLInjectionRule detects SQL built by string concatenation or formatting.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules_dangerous.py",
+          "start_line": 188,
+          "end_line": 301
+        }
+      ]
+    },
+    {
+      "id": "security-docker-root",
+      "category": "security",
+      "question": "How does the scanner tell that a Docker container runs as root?",
+      "expected_answer": "DockerRootUserRule inspects Dockerfiles for a missing or root USER instruction.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules_infrastructure.py",
+          "start_line": 9,
+          "end_line": 79
+        }
+      ]
+    },
+    {
+      "id": "security-floating-tag",
+      "category": "security",
+      "question": "Which check warns about Docker base images using floating tags like latest?",
+      "expected_answer": "DockerFloatingTagRule detects floating base image tags.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules_infrastructure.py",
+          "start_line": 82,
+          "end_line": 137
+        }
+      ]
+    },
+    {
+      "id": "security-k8s-privileged",
+      "category": "security",
+      "question": "How are privileged Kubernetes containers detected?",
+      "expected_answer": "K8sPrivilegedContainerRule parses Kubernetes manifests, extracts containers and checks their securityContext for privileged mode.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules_infrastructure.py",
+          "start_line": 201,
+          "end_line": 301
+        }
+      ]
+    },
+    {
+      "id": "security-k8s-resources",
+      "category": "security",
+      "question": "Where are Kubernetes containers without resource limits reported?",
+      "expected_answer": "K8sMissingResourcesRule extracts containers from manifests and checks their resources limits.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules_infrastructure.py",
+          "start_line": 304,
+          "end_line": 381
+        }
+      ]
+    },
+    {
+      "id": "security-debug-mode",
+      "category": "configuration",
+      "question": "How does the scanner find debug mode left enabled in configuration files?",
+      "expected_answer": "DebugModeRule scans config files for debug flags set to true, skipping comments.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules_infrastructure.py",
+          "start_line": 384,
+          "end_line": 459
+        }
+      ]
+    },
+    {
+      "id": "security-hardcoded-secrets",
+      "category": "security",
+      "question": "How are hardcoded API keys and tokens detected, and how are test examples excluded?",
+      "expected_answer": "HardcodedSecretRule matches secret patterns and skips lines that look like examples or tests via _is_example_or_test.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules_secrets.py",
+          "start_line": 8,
+          "end_line": 99
+        }
+      ]
+    },
+    {
+      "id": "security-redaction",
+      "category": "security",
+      "question": "How is secret evidence redacted before a finding is stored?",
+      "expected_answer": "SecurityRule._redact_secrets redacts potential secrets from evidence when findings are created.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules.py",
+          "start_line": 63,
+          "end_line": 110
+        }
+      ]
+    },
+    {
+      "id": "dependency-osv",
+      "category": "security",
+      "question": "How are vulnerable dependencies checked against an advisory database?",
+      "expected_answer": "OsvAdvisoryClient batches queries to OSV with process-local caches and limits on queries and advisories; DependencyVulnerabilityRule matches exact resolved versions.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules_dependencies.py",
+          "start_line": 154,
+          "end_line": 295
+        },
+        {
+          "file": "backend/app/services/security_rules_dependencies.py",
+          "start_line": 298,
+          "end_line": 390
+        }
+      ]
+    },
+    {
+      "id": "dependency-manifest-parse",
+      "category": "function_lookup",
+      "question": "Which function parses dependency manifests into exact package versions?",
+      "expected_answer": "parse_dependency_manifest returns exact resolved dependency versions and whether parsing was incomplete.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules_dependencies.py",
+          "start_line": 60,
+          "end_line": 151
+        }
+      ]
+    },
+    {
+      "id": "security-rule-registry",
+      "category": "architecture_design",
+      "question": "How are security rules registered and looked up?",
+      "expected_answer": "RuleRegistry registers rules and returns them all, by category or by id; get_registry returns the global registry.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/security_rules.py",
+          "start_line": 113,
+          "end_line": 141
+        }
+      ]
+    },
+    {
+      "id": "upload-size-limit",
+      "category": "security",
+      "question": "How are oversized uploads rejected before the multipart body is parsed?",
+      "expected_answer": "UploadBodyLimitMiddleware counts streamed bytes for POSTs to the upload path and rejects bodies above max_bytes.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/core/request_limits.py",
+          "start_line": 6,
+          "end_line": 67
+        }
+      ]
+    },
+    {
+      "id": "storage-path-escape",
+      "category": "security",
+      "question": "How does repository storage stop file paths from escaping the repository directory?",
+      "expected_answer": "RepositoryStorage.get_file_path rejects absolute paths and '..' parts, resolves the path and checks it stays inside the source root.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/storage.py",
+          "start_line": 59,
+          "end_line": 79
+        }
+      ]
+    },
+    {
+      "id": "citations-validation",
+      "category": "code_explanation",
+      "question": "How does the chat service make sure an answer only cites sources it was given?",
+      "expected_answer": "_validate_citations keeps only citations whose [Source N] numbers appear in the answer; _validate_citations_in_repository checks file and line metadata.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/chat.py",
+          "start_line": 145,
+          "end_line": 189
+        }
+      ]
+    },
+    {
+      "id": "chat-context-prompt",
+      "category": "function_lookup",
+      "question": "Where is the prompt with retrieved source snippets built for the LLM?",
+      "expected_answer": "ChatService._build_context_prompt builds the context prompt with numbered sources and prepares citations.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/chat.py",
+          "start_line": 72,
+          "end_line": 143
+        }
+      ]
+    },
+    {
+      "id": "llm-fallback",
+      "category": "architecture_design",
+      "question": "What happens when no LLM is configured?",
+      "expected_answer": "create_llm_provider falls back: ExtractiveFallbackProvider returns relevant snippets, NoOpLLMProvider returns a clear error.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/llm.py",
+          "start_line": 134,
+          "end_line": 219
+        }
+      ]
+    },
+    {
+      "id": "embedding-provider-factory",
+      "category": "configuration",
+      "question": "How is the embedding provider chosen from settings?",
+      "expected_answer": "create_embedding_provider returns an OpenAI-compatible, sentence-transformers or no-op provider depending on EMBEDDING_PROVIDER.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/embeddings.py",
+          "start_line": 230,
+          "end_line": 251
+        }
+      ]
+    },
+    {
+      "id": "embedding-local-model",
+      "category": "code_explanation",
+      "question": "How does the local sentence-transformers provider load its model and avoid blocking the event loop?",
+      "expected_answer": "It lazily loads the model on first use (CUDA if available) and runs encode in an executor thread.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/embeddings.py",
+          "start_line": 137,
+          "end_line": 205
+        }
+      ]
+    },
+    {
+      "id": "chunker-selection",
+      "category": "function_lookup",
+      "question": "How is the chunker chosen for a file's language?",
+      "expected_answer": "get_chunker returns PythonChunker for Python and LineChunker otherwise, using configured size and overlap.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/chunking.py",
+          "start_line": 268,
+          "end_line": 275
+        }
+      ]
+    },
+    {
+      "id": "python-ast-chunking",
+      "category": "code_explanation",
+      "question": "How is Python source split into chunks along functions and classes?",
+      "expected_answer": "PythonChunker parses the AST, makes chunks for top-level functions and classes and fills gaps with line chunks.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/chunking.py",
+          "start_line": 28,
+          "end_line": 113
+        }
+      ]
+    },
+    {
+      "id": "dependency-graph",
+      "category": "function_lookup",
+      "question": "How is the import dependency graph between Python files built?",
+      "expected_answer": "extract_import_graph resolves static Python imports into a directed graph bounded by node and edge limits.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/dependency_graph.py",
+          "start_line": 45,
+          "end_line": 123
+        }
+      ]
+    },
+    {
+      "id": "health-endpoint",
+      "category": "function_lookup",
+      "question": "What does the health check report?",
+      "expected_answer": "health_check reports database connectivity and whether the LLM and embedding providers are configured.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/api/routes/health.py",
+          "start_line": 15,
+          "end_line": 44
+        }
+      ]
+    },
+    {
+      "id": "triage-finding",
+      "category": "data_flow",
+      "question": "How can a user change the triage status of a security finding?",
+      "expected_answer": "The update_finding endpoint loads the finding and sets its status from the request.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/api/routes/security.py",
+          "start_line": 157,
+          "end_line": 180
+        }
+      ]
+    },
+    {
+      "id": "retry-indexing",
+      "category": "data_flow",
+      "question": "How do you trigger or retry indexing for a repository?",
+      "expected_answer": "trigger_indexing creates a background indexing job and starts run_indexing_job.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/api/routes/repositories.py",
+          "start_line": 246,
+          "end_line": 289
+        }
+      ]
+    },
+    {
+      "id": "delete-repository",
+      "category": "data_flow",
+      "question": "What happens when a repository is deleted?",
+      "expected_answer": "delete_repository deletes the repository with its data and storage.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/api/routes/repositories.py",
+          "start_line": 162,
+          "end_line": 176
+        },
+        {
+          "file": "backend/app/services/storage.py",
+          "start_line": 46,
+          "end_line": 53
+        }
+      ]
+    },
+    {
+      "id": "archive-ignored",
+      "category": "configuration",
+      "question": "Which directories and file types are skipped when extracting an uploaded archive?",
+      "expected_answer": "SafeArchiveExtractor ignores directories such as .git and node_modules and unsupported extensions via _is_ignored_path and _is_supported_file.",
+      "relevant_chunks": [
+        {
+          "file": "backend/app/services/safe_archive.py",
+          "start_line": 40,
+          "end_line": 142
+        }
+      ]
+    }
+  ]
+}

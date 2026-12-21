@@ -131,3 +131,14 @@ def test_sentence_transformer_class_reports_default_embedding_dimensions() -> No
     assert provider.dimensions == 384
     assert provider.model_name == "sentence-transformers/all-MiniLM-L6-v2"
 
+
+
+async def test_embed_batch_keeps_input_order_when_later_batches_finish_first() -> None:
+    class SlowFirstBatch(NoOpEmbeddingProvider):
+        async def embed_texts(self, texts: list[str]) -> list[list[float]]:
+            # The first batch finishes last, as a slow API call or busy thread would.
+            await asyncio.sleep(0.05 if texts[0] == "t0" else 0)
+            return [[float(text[1:])] for text in texts]
+
+    texts = [f"t{i}" for i in range(7)]
+    assert await SlowFirstBatch().embed_batch(texts, batch_size=2) == [[float(i)] for i in range(7)]

@@ -73,8 +73,8 @@ class Settings(BaseSettings):
         return self
 
     # Chunking
-    chunk_size: int = 1200
-    chunk_overlap: int = 150
+    chunk_size: int = 60  # lines; see "Retrieval benchmarks" in README.md
+    chunk_overlap: int = 10
 
     # Retrieval
     retrieval_top_k: int = 6
