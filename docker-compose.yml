@@ -37,8 +37,8 @@ services:
       - MAX_ARCHIVE_FILES=10000
       - MAX_UNCOMPRESSED_MB=300
       - MAX_SINGLE_FILE_MB=5
-      - CHUNK_SIZE=1200
-      - CHUNK_OVERLAP=150
+      - CHUNK_SIZE=60
+      - CHUNK_OVERLAP=10
       - RETRIEVAL_TOP_K=6
       - REPOSITORY_STORAGE_PATH=/app/data/repositories
     volumes:

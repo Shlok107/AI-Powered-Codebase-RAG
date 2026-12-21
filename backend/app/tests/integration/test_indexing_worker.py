@@ -231,3 +231,37 @@ async def test_database_query_failure_marks_repository_failed_instead_of_stuck_p
     assert repository.status == RepositoryStatus.FAILED
     assert repository.error_summary == "Indexing failed due to an internal error."
     assert "secret-value" not in repository.error_summary
+
+
+
+async def test_indexing_worker_isolates_a_file_whose_embedding_fails(
+    db_session, repository_factory, monkeypatch, tmp_path
+) -> None:
+    repository = repository_factory(status=RepositoryStatus.PENDING)
+    db_session.add(repository)
+    await db_session.flush()
+    storage = RepositoryStorage(str(tmp_path / "storage"))
+    source_root, _ = storage.create_repo_storage(repository.id)
+    for name, body in {"good.py": "def ok():\n    return 1\n", "bad.py": "def boom():\n    return 2\n"}.items():
+        (source_root / name).write_text(body)
+        db_session.add(make_repository_file(repository.id, name, body))
+    await db_session.commit()
+
+    class FailsOnBoom(FixedEmbeddingProvider):
+        async def embed_batch(self, texts: list[str]) -> list[list[float]]:
+            if any("boom" in text for text in texts):
+                raise RuntimeError("provider rejected this text")
+            return await super().embed_batch(texts)
+
+    monkeypatch.setattr(indexing_worker, "session_context", worker_context(db_session))
+    monkeypatch.setattr(indexing_worker, "get_storage", lambda: storage)
+    monkeypatch.setattr(indexing_worker, "create_embedding_provider", FailsOnBoom)
+
+    await indexing_worker.run_indexing_job(str(repository.id))
+
+    statuses = dict((await db_session.execute(
+        select(RepositoryFile.relative_path, RepositoryFile.indexing_status)
+        .where(RepositoryFile.repository_id == repository.id))).all())
+    assert statuses == {"good.py": "completed", "bad.py": "failed"}
+    await db_session.refresh(repository)
+    assert repository.status == RepositoryStatus.INDEXED and repository.chunk_count == 1

@@ -121,7 +121,7 @@ class RetrievalService:
             FROM code_chunks
             WHERE repository_id = :repo_id
               AND embedding IS NOT NULL
-            ORDER BY embedding <=> :embedding
+            ORDER BY embedding <=> :embedding, content_hash
             LIMIT :limit
         """)
 
@@ -160,7 +160,7 @@ class RetrievalService:
         limit: int,
     ) -> list[RetrievedChunk]:
         """Perform PostgreSQL full-text search."""
-        # Use plainto_tsquery for simple keyword matching
+        # Any-word full-text match, ranked by ts_rank_cd
         # We search in text and file_path via tsvector
         sql = text("""
             SELECT
@@ -172,14 +172,15 @@ class RetrievalService:
                 chunk_type,
                 text,
                 chunk_metadata,
-                ts_rank_cd(
-                    to_tsvector('english', text),
-                    plainto_tsquery('english', :query)
-                ) as keyword_score
-            FROM code_chunks
+                ts_rank_cd(text_search, q.query) as keyword_score
+            FROM code_chunks,
+                 -- OR the query words: plainto_tsquery ANDs them, so a natural-language
+                 -- question almost never matched a chunk. Ranking puts chunks with more words first.
+                 (SELECT to_tsquery('english', replace(plainto_tsquery('english', :query)::text, ' & ', ' | ')) AS query) q
             WHERE repository_id = :repo_id
-              AND to_tsvector('english', text) @@ plainto_tsquery('english', :query)
-            ORDER BY keyword_score DESC
+              AND text_search @@ q.query  -- stored column, GIN-indexed (migration 002)
+            -- content_hash breaks score ties the same way on every indexing run
+            ORDER BY keyword_score DESC, content_hash
             LIMIT :limit
         """)
 
